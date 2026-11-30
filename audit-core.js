@@ -840,21 +840,48 @@ async function handleLogin(e) {
     const errEl = document.getElementById("login-error");
     const submitBtn = e.target.querySelector("button[type='submit']");
 
-    const matchUser = (list) => list.find(u => {
-        const uId = normalizeIdToken(u.User_ID).toLowerCase();
-        const uPin = normalizeIdToken(u.PIN_Password);
+    if (!uidInput || !pinInput) {
+        errEl.textContent = "User ID dan PIN wajib diisi.";
+        errEl.classList.remove("hidden");
+        return;
+    }
+
+    const findById = (list) => list.find(u => normalizeIdToken(u.User_ID).toLowerCase() === uidInput);
+    const isUserActive = (u) => {
         const st = String(u.Status_Aktif || "AKTIF").trim().toUpperCase();
-        const isActive = st !== "NONAKTIF" && st !== "INACTIVE" && st !== "0" && st !== "FALSE";
-        return isActive && uId === uidInput && uPin === pinInput;
-    });
+        return st !== "NONAKTIF" && st !== "INACTIVE" && st !== "0" && st !== "FALSE";
+    };
+    const matchUser = (list) => {
+        const u = findById(list);
+        if (!u) return null;
+        return isUserActive(u) && normalizeIdToken(u.PIN_Password) === pinInput ? u : null;
+    };
 
     let found = matchUser(db.users);
+    let lastRefreshError = "";
+
     if (!found && !isSimulationMode() && getGasUrl()) {
         if (submitBtn) {
             submitBtn.disabled = true;
             submitBtn.textContent = "Memeriksa akun...";
         }
-        await refreshAllData(false);
+        const res = await callGasApi({ action: "getAllData" });
+        if (res.ok && res.data) {
+            if (res.data.sheets) {
+                TRANSACTION_SHEETS.forEach(sheetName => {
+                    const list = Array.isArray(res.data.sheets[sheetName]) ? res.data.sheets[sheetName] : [];
+                    db.sheets[sheetName] = list.map((row, idx) => normalizeServerRow(sheetName, row, idx));
+                });
+            }
+            if (Array.isArray(res.data.users) && res.data.users.length) {
+                db.users = mergeUsers(res.data.users);
+            }
+            saveDb();
+            updateSyncTimeBadge();
+            updateLatestDataDateBadge();
+        } else if (!res.ok) {
+            lastRefreshError = res.error || "Gagal mengambil data MASTER_USER dari server.";
+        }
         if (submitBtn) {
             submitBtn.disabled = false;
             submitBtn.textContent = "Masuk Aplikasi";
@@ -863,7 +890,16 @@ async function handleLogin(e) {
     }
 
     if (!found) {
-        errEl.textContent = "User ID atau PIN tidak valid atau akun tidak aktif.";
+        const existingUser = findById(db.users);
+        if (existingUser && !isUserActive(existingUser)) {
+            errEl.textContent = "Akun ditemukan tetapi statusnya NONAKTIF.";
+        } else if (existingUser) {
+            errEl.textContent = "PIN tidak sesuai dengan data di MASTER_USER.";
+        } else if (lastRefreshError) {
+            errEl.textContent = `ID belum terdaftar / gagal sync MASTER_USER (${lastRefreshError}).`;
+        } else {
+            errEl.textContent = "User ID atau PIN tidak valid atau akun tidak aktif.";
+        }
         errEl.classList.remove("hidden");
         return;
     }
