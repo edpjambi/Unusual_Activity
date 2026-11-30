@@ -1,6 +1,6 @@
 // Konfigurasi ID Admin Penuh (default: 64593) & 1 ID Admin Khusus Lihat Semua Aktivitas (Read-Only)
 const FULL_ADMIN_IDS = ["64593"];
-const READONLY_ADMIN_IDS = ["GANTI_ID_ADMIN_LIHAT_SAJA"];
+const READONLY_ADMIN_IDS = ["312"];
 
 function isReadOnlyAdminUser(user = currentUser) {
     if (!user) return false;
@@ -8,7 +8,7 @@ function isReadOnlyAdminUser(user = currentUser) {
     if (!uid) return false;
     const roList = READONLY_ADMIN_IDS
         .map(id => normalizeIdToken(id).toLowerCase())
-        .filter(id => id && id !== "ganti_id_admin_lihat_saja");
+        .filter(id => id && id !== "312");
     return roList.includes(uid);
 }
 
@@ -948,8 +948,8 @@ function applyRoleView() {
         document.getElementById("role-banner-title").textContent = `Mode ${roleLabel}: Isi remarks/keterangan pada transaksi yang terkait ID Anda.`;
         document.getElementById("role-banner-desc").textContent = "Hanya transaksi yang cocok dengan CashNum / AuthID Anda yang ditampilkan.";
     } else {
-        document.getElementById("role-banner-title").textContent = `Mode ${roleLabel}: Pemantauan & pengisian remarks audit transaksi.`;
-        document.getElementById("role-banner-desc").textContent = "Anda dapat memantau data transaksi pada sheet audit dan mengisi remarks/keterangan sesuai kebutuhan.";
+        document.getElementById("role-banner-title").textContent = `Mode ${roleLabel}: Data yang tampil hanya transaksi sesuai ID Anda (${currentUser.User_ID}).`;
+        document.getElementById("role-banner-desc").textContent = "Hanya transaksi yang cocok dengan CashNum / AuthID Anda yang ditampilkan untuk diisi remarks/keterangan.";
     }
 }
 
@@ -960,6 +960,7 @@ function getAccessibleRowsForSheet(sheetName) {
 
     const role = normalizeRoleName(currentUser.Role);
     const myId = normalizeIdToken(currentUser.User_ID).toLowerCase();
+    if (!myId) return [];
 
     if (isSpvVerifierRole(role)) {
         return rows.filter(r => {
@@ -968,12 +969,10 @@ function getAccessibleRowsForSheet(sheetName) {
         });
     }
 
-    if (!isSelfScopedRole(role)) return rows;
-
     return rows.filter(r => {
         const cId = normalizeIdToken(r.CashNum).toLowerCase();
         const aId = normalizeIdToken(r.AuthID).toLowerCase();
-        return cId === myId || aId === myId;
+        return (Boolean(cId) && cId === myId) || (Boolean(aId) && aId === myId);
     });
 }
 
