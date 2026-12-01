@@ -1,3 +1,18 @@
+// Instant anti-flicker session guard saat pindah antar halaman menu
+(function initInstantSessionGuard() {
+    try {
+        if (localStorage.getItem("MDS_312_SESSION_V2")) {
+            document.documentElement.classList.add("has-session");
+            if (!document.getElementById("mds-session-guard-style")) {
+                const st = document.createElement("style");
+                st.id = "mds-session-guard-style";
+                st.textContent = "html.has-session #login-view { display: none !important; } html.has-session #app-view { display: block !important; }";
+                (document.head || document.documentElement).appendChild(st);
+            }
+        }
+    } catch (_) {}
+})();
+
 // Konfigurasi ID Admin Penuh (default: 64593) & 1 ID Admin Khusus Lihat Semua Aktivitas (Read-Only)
 const FULL_ADMIN_IDS = ["64593"];
 const READONLY_ADMIN_IDS = ["312"];
@@ -981,7 +996,7 @@ function logoutUser() {
 
 function applyRoleView() {
     if (!currentUser) return;
-    document.documentElement.classList.remove("has-session");
+    document.documentElement.classList.add("has-session");
     document.getElementById("login-view").classList.add("hidden");
     document.getElementById("app-view").classList.remove("hidden");
     document.getElementById("user-info-box").classList.remove("hidden");
@@ -2030,6 +2045,15 @@ function exportAllToExcel() {
 }
 
 window.addEventListener("DOMContentLoaded", async () => {
+    try {
+        if (!document.querySelector("link[rel~='icon']")) {
+            const link = document.createElement("link");
+            link.rel = "icon";
+            link.type = "image/png";
+            link.href = "./icon-192.png";
+            document.head.appendChild(link);
+        }
+    } catch (_) {}
     loadDbFromStorage();
     initSignatureEvents();
     if (isSimulationMode()) {
