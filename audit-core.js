@@ -322,10 +322,10 @@ const REMARKS_TEMPLATES = {
 };
 
 const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwEOxipUNxnKSwMYImTzUxa6-9uiCr4Th__eiCcWu8J0AsmjBa-2gYlQn2rr07tcks/exec";
-const STORAGE_KEY = "MDS_312_AUDIT_DB_V1";
-const GAS_URL_KEY = "MDS_312_GAS_URL_V1";
-const SIM_MODE_KEY = "MDS_312_SIM_MODE_V1";
-const SESSION_KEY = "MDS_312_SESSION_V1";
+const STORAGE_KEY = "MDS_312_AUDIT_DB_V2";
+const GAS_URL_KEY = "MDS_312_GAS_URL_V2";
+const SIM_MODE_KEY = "MDS_312_SIM_MODE_V2";
+const SESSION_KEY = "MDS_312_SESSION_V2";
 
 const TRANSACTION_SHEETS = [
     "Unmatch Transaksi",
@@ -350,15 +350,11 @@ const SHEET_PAGE_MAP = {
     "MASTER_USER": "master-user.html"
 };
 
-const DEFAULT_USERS = [
-    { User_ID: "64593", Nama_Lengkap: "AGUS TRIYONO", Role: "ADMIN", PIN_Password: "123", Status_Aktif: "AKTIF" },
-    { User_ID: "SPV312", Nama_Lengkap: "SUPERVISOR 312", Role: "SPV", PIN_Password: "123", Status_Aktif: "AKTIF" },
-    { User_ID: "221521", Nama_Lengkap: "M. DENI AKBAR", Role: "KASIR / SA", PIN_Password: "123", Status_Aktif: "AKTIF" }
-];
+const DEFAULT_USERS = [];
 
 let db = {
     sheets: Object.fromEntries(TRANSACTION_SHEETS.map(s => [s, []])),
-    users: [...DEFAULT_USERS]
+    users: []
 };
 
 let currentUser = null;
@@ -402,15 +398,12 @@ function saveDb() {
 
 function mergeUsers(serverUsers) {
     const map = new Map();
-    DEFAULT_USERS.forEach(u => {
-        const key = normalizeIdToken(u.User_ID).toLowerCase();
-        if (key) map.set(key, { ...u, User_ID: normalizeIdToken(u.User_ID), PIN_Password: normalizeIdToken(u.PIN_Password) });
-    });
     if (Array.isArray(serverUsers)) {
         serverUsers.forEach(raw => {
             const uid = normalizeIdToken(pickField(raw, ["User_ID", "User_ID (CashNum / AuthID)", "ID", "UserId"]));
             if (!uid) return;
-            const pin = normalizeIdToken(pickField(raw, ["PIN_Password", "PIN", "Password", "Pin"]) || "123456");
+            const pin = normalizeIdToken(pickField(raw, ["PIN_Password", "PIN", "Password", "Pin"]));
+            if (!pin) return;
             const nama = String(pickField(raw, ["Nama_Lengkap", "Nama", "Name"]) || uid).trim();
             const role = String(pickField(raw, ["Role"]) || "KASIR / SA").trim().toUpperCase();
             const status = String(pickField(raw, ["Status_Aktif", "Status"]) || "AKTIF").trim().toUpperCase();
