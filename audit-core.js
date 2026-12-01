@@ -396,27 +396,79 @@ function saveDb() {
     } catch (_) {}
 }
 
+function extractUsersArray(payloadData) {
+    if (!payloadData) return [];
+    if (Array.isArray(payloadData)) return payloadData;
+    if (Array.isArray(payloadData.users)) return payloadData.users;
+    if (Array.isArray(payloadData.MASTER_USER)) return payloadData.MASTER_USER;
+    if (Array.isArray(payloadData.masterUser)) return payloadData.masterUser;
+    if (payloadData.sheets && Array.isArray(payloadData.sheets.MASTER_USER)) return payloadData.sheets.MASTER_USER;
+    if (payloadData.data) return extractUsersArray(payloadData.data);
+    return [];
+}
+
 function mergeUsers(serverUsers) {
+    const list = extractUsersArray(serverUsers);
     const map = new Map();
-    if (Array.isArray(serverUsers)) {
-        serverUsers.forEach(raw => {
-            const uid = normalizeIdToken(pickField(raw, ["User_ID", "User_ID (CashNum / AuthID)", "ID", "UserId"]));
-            if (!uid) return;
-            const pin = normalizeIdToken(pickField(raw, ["PIN_Password", "PIN", "Password", "Pin"]));
-            if (!pin) return;
-            const nama = String(pickField(raw, ["Nama_Lengkap", "Nama", "Name"]) || uid).trim();
-            const role = String(pickField(raw, ["Role"]) || "KASIR / SA").trim().toUpperCase();
-            const status = String(pickField(raw, ["Status_Aktif", "Status"]) || "AKTIF").trim().toUpperCase();
-            map.set(uid.toLowerCase(), {
-                User_ID: uid,
-                Nama_Lengkap: nama,
-                Role: role,
-                PIN_Password: pin,
-                Status_Aktif: status
-            });
+    list.forEach(raw => {
+        if (!raw || typeof raw !== "object") return;
+        const uid = normalizeIdToken(
+            pickField(raw, ["User_ID", "User_ID (CashNum / AuthID)", "UserId", "ID", "CashNum", "AuthID"])
+        );
+        if (!uid) return;
+        const lowerUid = uid.toLowerCase();
+        if (lowerUid === "user_id" || lowerUid === "user_id (cashnum / authid)" || lowerUid === "no") return;
+
+        const pinRaw = pickField(raw, ["PIN_Password", "PIN", "Password", "Pin", "PIN Password"]);
+        const pin = normalizeIdToken(pinRaw);
+        if (!pin) return;
+
+        const nama = String(pickField(raw, ["Nama_Lengkap", "Nama Lengkap", "Nama", "Name"]) || uid).trim();
+        const role = String(pickField(raw, ["Role", "Jabatan", "Hak_Akses"]) || "STORE - CASHIER").trim().toUpperCase();
+        const status = String(pickField(raw, ["Status_Aktif", "Status Aktif", "Status"]) || "AKTIF").trim().toUpperCase();
+
+        map.set(lowerUid, {
+            User_ID: uid,
+            Nama_Lengkap: nama,
+            Role: role,
+            PIN_Password: pin,
+            Status_Aktif: status
         });
-    }
+    });
     return Array.from(map.values());
+}
+
+async function syncMasterUsersFromServer() {
+    if (isSimulationMode() || !getGasUrl()) return { ok: false, error: "Mode simulasi atau URL GAS kosong." };
+
+    // 1. Coba action khusus getMasterUser terlebih dahulu (ringan & langsung baca sheet MASTER_USER)
+    let res = await callGasApi({ action: "getMasterUser" });
+    let usersList = res.ok ? extractUsersArray(res.data) : [];
+
+    // 2. Fallback ke getAllData jika Code.gs versi lama hanya punya getAllData
+    if (!usersList.length) {
+        res = await callGasApi({ action: "getAllData" });
+        if (res.ok && res.data) {
+            if (res.data.sheets) {
+                TRANSACTION_SHEETS.forEach(sheetName => {
+                    const list = Array.isArray(res.data.sheets[sheetName]) ? res.data.sheets[sheetName] : [];
+                    db.sheets[sheetName] = list.map((row, idx) => normalizeServerRow(sheetName, row, idx));
+                });
+            }
+            usersList = extractUsersArray(res.data);
+        }
+    }
+
+    if (usersList.length) {
+        db.users = mergeUsers(usersList);
+        saveDb();
+        return { ok: true, count: db.users.length };
+    }
+
+    return {
+        ok: false,
+        error: (res && !res.ok && res.error) ? res.error : "Sheet MASTER_USER kosong atau tidak terbaca dari server."
+    };
 }
 
 function loadDbFromStorage() {
@@ -790,8 +842,11 @@ async function refreshAllData(showLoading = true) {
                     db.sheets[sheetName] = list.map((row, idx) => normalizeServerRow(sheetName, row, idx));
                 });
             }
-            if (Array.isArray(res.data.users) && res.data.users.length) {
-                db.users = mergeUsers(res.data.users);
+            const extractedUsers = extractUsersArray(res.data);
+            if (extractedUsers.length) {
+                db.users = mergeUsers(extractedUsers);
+            } else {
+                await syncMasterUsersFromServer();
             }
             saveDb();
             updateSyncTimeBadge();
@@ -856,24 +911,14 @@ async function handleLogin(e) {
     if (!found && !isSimulationMode() && getGasUrl()) {
         if (submitBtn) {
             submitBtn.disabled = true;
-            submitBtn.textContent = "Memeriksa akun...";
+            submitBtn.textContent = "Menghubungkan ke MASTER_USER...";
         }
-        const res = await callGasApi({ action: "getAllData" });
-        if (res.ok && res.data) {
-            if (res.data.sheets) {
-                TRANSACTION_SHEETS.forEach(sheetName => {
-                    const list = Array.isArray(res.data.sheets[sheetName]) ? res.data.sheets[sheetName] : [];
-                    db.sheets[sheetName] = list.map((row, idx) => normalizeServerRow(sheetName, row, idx));
-                });
-            }
-            if (Array.isArray(res.data.users) && res.data.users.length) {
-                db.users = mergeUsers(res.data.users);
-            }
-            saveDb();
+        const syncRes = await syncMasterUsersFromServer();
+        if (syncRes.ok) {
             updateSyncTimeBadge();
             updateLatestDataDateBadge();
-        } else if (!res.ok) {
-            lastRefreshError = res.error || "Gagal mengambil data MASTER_USER dari server.";
+        } else {
+            lastRefreshError = syncRes.error || "Gagal mengambil data MASTER_USER dari server.";
         }
         if (submitBtn) {
             submitBtn.disabled = false;
