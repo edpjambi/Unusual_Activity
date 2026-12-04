@@ -1118,7 +1118,7 @@ function updateKpiCards() {
     const rows = getAccessibleRowsForSheet(activeTab);
     let pendingRemarks = 0, readySpv = 0, doneSpv = 0;
     rows.forEach(r => {
-        const cat = getRowAuditCategory(r, sheet);
+        const cat = getRowAuditCategory(r, activeTab);
         if (cat === "PENDING_REMARKS") pendingRemarks++;
         else if (cat === "READY_SPV") readySpv++;
         else doneSpv++;
