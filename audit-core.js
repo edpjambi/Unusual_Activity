@@ -52,9 +52,38 @@ function getGroupAuthId(grp) {
     return "";
 }
 
+function isDiscManualSelfAuthorized(rowOrGrp, sheetName = activeTab) {
+    if (normalizeRoleName(sheetName) !== "DISC MANUAL") return false;
+    if (!rowOrGrp) return false;
+
+    const extractCoreId = (val) => {
+        const s = normalizeIdToken(val).toUpperCase();
+        if (!s || s === "-") return "";
+        return s;
+    };
+    const stripPosSuffix = (s) => s.replace(/^0+/, "").replace(/[A-Z]+$/i, "");
+
+    const checkPair = (cRaw, aRaw) => {
+        const c = extractCoreId(cRaw);
+        const a = extractCoreId(aRaw);
+        if (!c || !a) return false;
+        if (c === a) return true;
+        const cs = stripPosSuffix(c);
+        const as = stripPosSuffix(a);
+        return Boolean(cs && as && cs === as);
+    };
+
+    if (checkPair(rowOrGrp.CashNum, rowOrGrp.AuthID)) return true;
+    if (Array.isArray(rowOrGrp.items) && rowOrGrp.items.length > 0) {
+        return rowOrGrp.items.every(it => it && checkPair(it.CashNum, it.AuthID));
+    }
+    return false;
+}
+
 function canUserVerifyGroup(grp) {
     if (!currentUser || !grp) return false;
     if (isReadOnlyAdminUser(currentUser)) return false;
+    if (isDiscManualSelfAuthorized(grp, activeTab)) return false;
     const isFullAdmin = isFullAdminUser(currentUser);
     const role = normalizeRoleName(currentUser.Role);
     const isSpv = !isFullAdmin && isSpvVerifierRole(role);
@@ -1065,11 +1094,14 @@ function getAccessibleRowsForSheet(sheetName) {
     });
 }
 
-function getRowAuditCategory(row) {
+function getRowAuditCategory(row, sheetName = activeTab) {
     const st = String(row.Status_Verifikasi_SPV || "PENDING").toUpperCase();
     if (st === "APPROVED") return "APPROVED";
     if (st === "REJECTED") return "REJECTED";
     const hasRemarks = Boolean(String(row.Remarks_Kasir || "").trim());
+    if (isDiscManualSelfAuthorized(row, sheetName)) {
+        return hasRemarks ? "NO_SPV_NEEDED" : "PENDING_REMARKS";
+    }
     return hasRemarks ? "READY_SPV" : "PENDING_REMARKS";
 }
 
@@ -1086,7 +1118,7 @@ function updateKpiCards() {
     const rows = getAccessibleRowsForSheet(activeTab);
     let pendingRemarks = 0, readySpv = 0, doneSpv = 0;
     rows.forEach(r => {
-        const cat = getRowAuditCategory(r);
+        const cat = getRowAuditCategory(r, sheet);
         if (cat === "PENDING_REMARKS") pendingRemarks++;
         else if (cat === "READY_SPV") readySpv++;
         else doneSpv++;
@@ -1290,7 +1322,8 @@ function buildActionButtonsHtml(grp) {
     const role = normalizeRoleName(currentUser && currentUser.Role);
     const isSpv = !isFullAdmin && isSpvVerifierRole(role);
     const authId = getGroupAuthId(grp);
-    const canRemark = isFullAdmin || (!isSpv) || !authId;
+    const noSpvNeeded = isDiscManualSelfAuthorized(grp, activeTab);
+    const canRemark = isFullAdmin || (!isSpv) || !authId || noSpvNeeded;
     const canVerify = canUserVerifyGroup(grp);
     const hasRemarks = Boolean(String(grp.Remarks_Kasir || "").trim());
     const rowIndicesCsv = grp.rowIndexes.join(",");
@@ -1328,13 +1361,16 @@ function renderDesktopTable(groups) {
 
     tbody.innerHTML = groups.map(grp => {
         const cat = getRowAuditCategory(grp);
+        const noSpvNeeded = isDiscManualSelfAuthorized(grp, activeTab);
         const statusBadge = cat === "APPROVED"
             ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">APPROVED</span>`
             : cat === "REJECTED"
                 ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">REJECTED</span>`
-                : cat === "READY_SPV"
-                    ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold">Siap Verifikasi</span>`
-                    : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Pending Remarks</span>`;
+                : cat === "NO_SPV_NEEDED"
+                    ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold">Selesai (Tanpa Verifikasi SPV)</span>`
+                    : cat === "READY_SPV"
+                        ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold">Siap Verifikasi</span>`
+                        : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Pending Remarks</span>`;
 
         return `
             <tr class="hover:bg-slate-50/70 align-top">
@@ -1358,9 +1394,14 @@ function renderDesktopTable(groups) {
                 </td>
                 <td class="py-3 px-3 space-y-1">
                     <div>${statusBadge}</div>
-                    ${grp.Catatan_SPV ? `<div class="text-[11px] text-slate-700">Catatan: ${grp.Catatan_SPV}</div>` : ""}
-                    ${grp.SPV_Verifikator_Nama ? `<div class="text-[10px] text-slate-500">Oleh: ${grp.SPV_Verifikator_Nama}</div>` : ""}
-                    <div class="text-[11px] text-slate-400">${grp.Paraf_TTD_Digital_SPV ? "Paraf tersimpan" : "Belum ada paraf"}</div>
+                    ${noSpvNeeded
+                        ? `<div class="text-[11px] text-slate-500">CashNum = AuthID (Tidak perlu verifikasi SPV)</div>`
+                        : `
+                            ${grp.Catatan_SPV ? `<div class="text-[11px] text-slate-700">Catatan: ${grp.Catatan_SPV}</div>` : ""}
+                            ${grp.SPV_Verifikator_Nama ? `<div class="text-[10px] text-slate-500">Oleh: ${grp.SPV_Verifikator_Nama}</div>` : ""}
+                            <div class="text-[11px] text-slate-400">${grp.Paraf_TTD_Digital_SPV ? "Paraf tersimpan" : "Belum ada paraf"}</div>
+                        `
+                    }
                 </td>
                 <td class="py-3 px-3 text-right whitespace-nowrap">${buildActionButtonsHtml(grp)}</td>
             </tr>
@@ -1379,7 +1420,10 @@ function renderMobileCards(groups) {
     container.innerHTML = groups.map(grp => {
         const authId = getGroupAuthId(grp) || grp.AuthID || "";
         const authName = grp.AuthName || (Array.isArray(grp.items) ? (grp.items.find(it => it && it.AuthName)?.AuthName || "") : "");
-        const spvStatus = String(grp.Status_Verifikasi_SPV || "PENDING").toUpperCase();
+        const noSpvNeeded = isDiscManualSelfAuthorized(grp, activeTab);
+        const spvStatus = noSpvNeeded && String(grp.Status_Verifikasi_SPV || "PENDING").toUpperCase() === "PENDING"
+            ? "TANPA VERIFIKASI SPV (CashNum = AuthID)"
+            : String(grp.Status_Verifikasi_SPV || "PENDING").toUpperCase();
         const spvNote = grp.Catatan_SPV || "";
         const hasSig = Boolean(grp.Paraf_TTD_Digital_SPV);
 
@@ -1397,7 +1441,7 @@ function renderMobileCards(groups) {
                 <div>AuthID: <strong class="text-slate-900">${authId || "-"}</strong> ${authName ? `<span class="font-semibold text-indigo-700">${authName}</span>` : ""}</div>
                 ` : `<div class="text-slate-400">AuthID: -</div>`}
                 <div>Remarks: <strong class="text-slate-900">${grp.Remarks_Kasir || "Belum diisi kasir"}</strong></div>
-                <div>Status SPV: <strong class="text-slate-900">${spvStatus}</strong>${spvNote ? ` • <span>${spvNote}</span>` : ""} • <span class="text-slate-500">${hasSig ? "Paraf tersimpan" : "Belum ada paraf"}</span></div>
+                <div>Status SPV: <strong class="text-slate-900">${spvStatus}</strong>${noSpvNeeded ? "" : `${spvNote ? ` • <span>${spvNote}</span>` : ""} • <span class="text-slate-500">${hasSig ? "Paraf tersimpan" : "Belum ada paraf"}</span>`}</div>
             </div>
             <div class="flex flex-wrap justify-end gap-1.5 pt-1">${buildActionButtonsHtml(grp)}</div>
         </div>
