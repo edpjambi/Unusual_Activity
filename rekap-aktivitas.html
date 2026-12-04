@@ -10,7 +10,11 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script>
         try {
-            if (!localStorage.getItem("MDS_312_SESSION_V1")) {
+            const hasSession = Boolean(
+                localStorage.getItem("MDS_312_SESSION_V2") ||
+                localStorage.getItem("MDS_312_SESSION_V1")
+            );
+            if (!hasSession) {
                 window.location.href = "index.html";
             }
         } catch (_) {}
@@ -255,8 +259,8 @@
     </main>
 
     <script>
-        const STORAGE_KEY = "MDS_312_AUDIT_DB_V1";
-        const GAS_URL_KEY = "MDS_312_GAS_URL_V1";
+        const STORAGE_KEY = "MDS_312_AUDIT_DB_V2";
+        const GAS_URL_KEY = "MDS_312_GAS_URL_V2";
         const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbwEOxipUNxnKSwMYImTzUxa6-9uiCr4Th__eiCcWu8J0AsmjBa-2gYlQn2rr07tcks/exec";
         const SHEETS = [
             "Unmatch Transaksi",
@@ -293,7 +297,7 @@
 
         function loadDb() {
             try {
-                const raw = localStorage.getItem(STORAGE_KEY);
+                const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("MDS_312_AUDIT_DB_V1");
                 if (raw) {
                     const parsed = JSON.parse(raw);
                     if (parsed && parsed.sheets) localDb = parsed;
@@ -305,14 +309,20 @@
             loadDb();
             renderAnalytics();
 
-            const gasUrl = (localStorage.getItem(GAS_URL_KEY) || DEFAULT_GAS_URL || "").trim();
+            const gasUrl = (localStorage.getItem(GAS_URL_KEY) || localStorage.getItem("MDS_312_GAS_URL_V1") || DEFAULT_GAS_URL || "").trim();
             if (!gasUrl) return;
             try {
-                const res = await fetch(gasUrl + (gasUrl.includes("?") ? "&" : "?") + "action=getAllData");
+                const res = await fetch(gasUrl, {
+                    method: "POST",
+                    redirect: "follow",
+                    headers: { "Content-Type": "text/plain;charset=utf-8" },
+                    body: JSON.stringify({ action: "getAllData" })
+                });
                 const json = await res.json();
-                if (json && json.sheets) {
-                    localDb.sheets = json.sheets;
-                    if (json.users) localDb.users = json.users;
+                const payload = json && json.data !== undefined ? json.data : json;
+                if (payload && payload.sheets) {
+                    localDb.sheets = payload.sheets;
+                    if (payload.users) localDb.users = payload.users;
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(localDb));
                     renderAnalytics();
                 }
