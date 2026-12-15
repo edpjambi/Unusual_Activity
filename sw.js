@@ -1,4 +1,4 @@
-const CACHE_NAME = "audit-kasir-mds312-v16";
+const CACHE_NAME = "audit-kasir-mds312-v16-bulk1";
 const CORE_ASSETS = [
   "./",
   "./index.html",

@@ -1224,6 +1224,7 @@ function renderSheetView(resetPage = true) {
     const startIdx = (currentPageNum - 1) * PAGE_SIZE;
     const pageGroups = groupedEntries.slice(startIdx, startIdx + PAGE_SIZE);
 
+    updateBulkSpvToolbar(filtered);
     renderPaginationBar(groupedEntries.length, totalPages);
     renderDesktopTable(pageGroups, startIdx);
     renderMobileCards(pageGroups, startIdx);
@@ -2100,6 +2101,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     } catch (_) {}
     loadDbFromStorage();
     initSignatureEvents();
+    initBulkSignatureEvents();
     if (isSimulationMode()) {
         updateConnectionBadge("Simulasi Lokal", "amber");
     }
@@ -2351,3 +2353,301 @@ window.addEventListener("load", () => {
         }
     }, 1200);
 });
+
+
+// ============================================================
+// VERIFIKASI MASSAL SPV (KHUSUS READY_SPV / SUDAH ISI REMARKS)
+// ============================================================
+let activeBulkSpvGroups = [];
+let isDrawingBulkSig = false;
+
+function getEligibleReadySpvGroups(sourceRows = null) {
+    if (!currentUser || isReadOnlyAdminUser(currentUser)) return [];
+    if (activeTab === "MASTER_USER" || activeTab === "REKAP_AKTIVITAS") return [];
+    const isFullAdmin = isFullAdminUser(currentUser);
+    const role = normalizeRoleName(currentUser.Role);
+    const isSpv = !isFullAdmin && isSpvVerifierRole(role);
+    if (!isFullAdmin && !isSpv) return [];
+
+    const rows = Array.isArray(sourceRows) ? sourceRows : getAccessibleRowsForSheet(activeTab);
+    const readyRows = rows.filter(r => getRowAuditCategory(r, activeTab) === "READY_SPV");
+    const groups = groupRowsForDisplay(activeTab, readyRows);
+
+    return groups.filter(grp => {
+        if (!canUserVerifyGroup(grp)) return false;
+        if (getRowAuditCategory(grp, activeTab) !== "READY_SPV") return false;
+        return Boolean(String(grp.Remarks_Kasir || "").trim());
+    });
+}
+
+function updateBulkSpvToolbar(filteredRows = null) {
+    const bar = document.getElementById("spv-bulk-bar");
+    const countEl = document.getElementById("spv-bulk-ready-count");
+    const btnEl = document.getElementById("btn-open-bulk-spv");
+    if (!bar || !countEl) return;
+
+    if (!currentUser || isReadOnlyAdminUser(currentUser)) {
+        bar.classList.add("hidden");
+        return;
+    }
+    const isFullAdmin = isFullAdminUser(currentUser);
+    const isSpv = !isFullAdmin && isSpvVerifierRole(normalizeRoleName(currentUser.Role));
+    if (!isFullAdmin && !isSpv) {
+        bar.classList.add("hidden");
+        return;
+    }
+
+    const eligibleGroups = getEligibleReadySpvGroups(filteredRows);
+    if (!eligibleGroups.length) {
+        bar.classList.add("hidden");
+        return;
+    }
+
+    const totalSku = eligibleGroups.reduce((acc, g) => acc + (Array.isArray(g.items) ? g.items.length : 1), 0);
+    countEl.textContent = `${eligibleGroups.length} transaksi (${totalSku} SKU)`;
+    if (btnEl) {
+        btnEl.textContent = `Verifikasi All (${eligibleGroups.length} Siap Verifikasi)`;
+    }
+    bar.classList.remove("hidden");
+}
+
+function escapeHtmlSafe(val) {
+    return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+
+function openBulkSpvModal() {
+    if (isReadOnlyAdminUser(currentUser)) return;
+    const eligibleGroups = getEligibleReadySpvGroups();
+    if (!eligibleGroups.length) {
+        showInAppToast("Tidak Ada Transaksi Siap Verifikasi", "Belum ada transaksi berstatus READY_SPV (sudah diisi Remarks Kasir) untuk diverifikasi.");
+        return;
+    }
+
+    activeBulkSpvGroups = eligibleGroups;
+    const listEl = document.getElementById("bulk-spv-preview-list");
+    const selectAllEl = document.getElementById("bulk-spv-select-all");
+    const statusSel = document.getElementById("bulk-spv-status-select");
+    const noteInp = document.getElementById("bulk-spv-note-input");
+    const progEl = document.getElementById("bulk-spv-progress");
+
+    if (selectAllEl) selectAllEl.checked = true;
+    if (statusSel) statusSel.value = "APPROVED";
+    if (noteInp) noteInp.value = "";
+    if (progEl) {
+        progEl.textContent = "";
+        progEl.classList.add("hidden");
+    }
+
+    if (listEl) {
+        listEl.innerHTML = eligibleGroups.map((grp, idx) => {
+            const trxLabel = grp.TRXNUM || grp.TrxTime || "-";
+            const dateLabel = `${grp.TrxDate || "-"} ${grp.TrxTime || ""}`.trim();
+            const skuCount = Array.isArray(grp.items) ? grp.items.length : 1;
+            const cashInfo = [grp.CashNum, grp.CashName].filter(Boolean).join(" - ") || "-";
+            const authInfo = [getGroupAuthId(grp), grp.AuthName].filter(Boolean).join(" - ") || "-";
+            const netVal = toNum(grp.totalNet || grp.totalAmount || grp.totalPrice);
+            const netFormatted = netVal ? `Rp ${netVal.toLocaleString("id-ID")}` : "-";
+            const remarks = escapeHtmlSafe(grp.Remarks_Kasir || "-");
+
+            return `
+                <label class="flex items-start gap-3 p-3 hover:bg-slate-50 cursor-pointer">
+                    <input type="checkbox" checked data-bulk-idx="${idx}" onchange="updateBulkSpvSelectedInfo()"
+                        class="bulk-spv-item-cb mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                    <div class="flex-1 min-w-0 space-y-1">
+                        <div class="flex flex-wrap items-center justify-between gap-1">
+                            <span class="font-extrabold text-slate-900">${escapeHtmlSafe(trxLabel)} <span class="font-semibold text-slate-500">(${skuCount} SKU • ${escapeHtmlSafe(dateLabel)})</span></span>
+                            <span class="font-bold text-indigo-700">${escapeHtmlSafe(netFormatted)}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500">
+                            Kasir: <strong class="text-slate-700">${escapeHtmlSafe(cashInfo)}</strong> • AuthID: <strong class="text-slate-700">${escapeHtmlSafe(authInfo)}</strong>
+                        </div>
+                        <div class="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-slate-800">
+                            <span class="text-[10px] font-extrabold uppercase text-amber-800 block">Remarks / Alasan Kasir:</span>
+                            <span class="font-semibold">${remarks}</span>
+                        </div>
+                    </div>
+                </label>
+            `;
+        }).join("");
+    }
+
+    updateBulkSpvSelectedInfo();
+    clearBulkSignatureCanvas();
+    openModal("bulk-spv-modal");
+}
+
+function toggleAllBulkSpvItems(checked) {
+    document.querySelectorAll(".bulk-spv-item-cb").forEach(cb => {
+        cb.checked = Boolean(checked);
+    });
+    updateBulkSpvSelectedInfo();
+}
+
+function updateBulkSpvSelectedInfo() {
+    const cbs = Array.from(document.querySelectorAll(".bulk-spv-item-cb"));
+    const selected = cbs.filter(cb => cb.checked).map(cb => activeBulkSpvGroups[Number(cb.dataset.bulkIdx)]).filter(Boolean);
+    const totalSku = selected.reduce((acc, g) => acc + (Array.isArray(g.items) ? g.items.length : 1), 0);
+
+    const infoEl = document.getElementById("bulk-spv-selected-info");
+    if (infoEl) {
+        infoEl.textContent = `${selected.length} transaksi dipilih (${totalSku} SKU)`;
+    }
+    const selectAllEl = document.getElementById("bulk-spv-select-all");
+    if (selectAllEl) {
+        selectAllEl.checked = cbs.length > 0 && selected.length === cbs.length;
+    }
+    const submitBtn = document.getElementById("btn-submit-bulk-spv");
+    if (submitBtn) {
+        submitBtn.disabled = selected.length === 0;
+        submitBtn.classList.toggle("opacity-50", selected.length === 0);
+    }
+}
+
+function clearBulkSignatureCanvas() {
+    const canvas = document.getElementById("bulk-signature-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function isCanvasBlank(canvas) {
+    if (!canvas) return true;
+    const ctx = canvas.getContext("2d");
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    for (let i = 3; i < pixels.length; i += 4) {
+        if (pixels[i] !== 0) return false;
+    }
+    return true;
+}
+
+function initBulkSignatureEvents() {
+    const canvas = document.getElementById("bulk-signature-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "#0f172a";
+
+    const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const src = e.touches ? e.touches[0] : e;
+        return {
+            x: (src.clientX - rect.left) * (canvas.width / rect.width),
+            y: (src.clientY - rect.top) * (canvas.height / rect.height)
+        };
+    };
+
+    const start = (e) => {
+        isDrawingBulkSig = true;
+        const p = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+    };
+    const move = (e) => {
+        if (!isDrawingBulkSig) return;
+        e.preventDefault();
+        const p = getPos(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+    };
+    const end = () => {
+        isDrawingBulkSig = false;
+    };
+
+    canvas.addEventListener("mousedown", start);
+    canvas.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", end);
+    canvas.addEventListener("touchstart", start, { passive: false });
+    canvas.addEventListener("touchmove", move, { passive: false });
+    window.addEventListener("touchend", end);
+}
+
+async function submitBulkVerification() {
+    if (isReadOnlyAdminUser(currentUser)) return;
+    const selectedGroups = Array.from(document.querySelectorAll(".bulk-spv-item-cb:checked"))
+        .map(cb => activeBulkSpvGroups[Number(cb.dataset.bulkIdx)])
+        .filter(Boolean);
+
+    if (!selectedGroups.length) {
+        alert("Pilih minimal 1 transaksi siap verifikasi terlebih dahulu.");
+        return;
+    }
+
+    const canvas = document.getElementById("bulk-signature-canvas");
+    if (isCanvasBlank(canvas)) {
+        alert("Silakan bubuhkan paraf tanda tangan digital SPV terlebih dahulu sebelum konfirmasi.");
+        return;
+    }
+
+    const status = document.getElementById("bulk-spv-status-select").value;
+    const catatanSpv = document.getElementById("bulk-spv-note-input").value.trim();
+    const signatureBase64 = canvas.toDataURL("image/png");
+    const nowStr = new Date().toISOString().replace("T", " ").slice(0, 19);
+    const sheetName = activeTab;
+
+    const targetRows = [];
+    selectedGroups.forEach(grp => {
+        (grp.items || []).forEach(r => {
+            if (r && String(r.Remarks_Kasir || "").trim()) {
+                r.Status_Verifikasi_SPV = status;
+                r.Catatan_SPV = catatanSpv;
+                r.SPV_Verifikator_ID = currentUser.User_ID;
+                r.SPV_Verifikator_Nama = currentUser.Nama_Lengkap;
+                r.Paraf_TTD_Digital_SPV = signatureBase64;
+                r.Waktu_Verifikasi_SPV = nowStr;
+                targetRows.push(r);
+            }
+        });
+    });
+
+    saveDb();
+    renderSheetView(false);
+
+    const submitBtn = document.getElementById("btn-submit-bulk-spv");
+    const cancelBtn = document.getElementById("btn-cancel-bulk-spv");
+    const progEl = document.getElementById("bulk-spv-progress");
+    if (submitBtn) submitBtn.disabled = true;
+    if (cancelBtn) cancelBtn.disabled = true;
+    if (progEl) {
+        progEl.classList.remove("hidden");
+        progEl.textContent = `Menyinkronkan ${targetRows.length} baris ke server...`;
+    }
+
+    try {
+        for (let i = 0; i < targetRows.length; i++) {
+            const r = targetRows[i];
+            if (progEl) {
+                progEl.textContent = `Menyinkronkan baris ${i + 1} dari ${targetRows.length} (${r.TRXNUM || r.SKU || "Item"})...`;
+            }
+            await callGasApi({
+                action: "saveVerification",
+                sheetName,
+                rowIndex: r._rowIndex,
+                status,
+                catatanSpv,
+                spvId: currentUser.User_ID,
+                spvName: currentUser.Nama_Lengkap,
+                signatureBase64
+            });
+        }
+        closeModal("bulk-spv-modal");
+        showInAppToast(
+            "Verifikasi Massal SPV Berhasil",
+            `${selectedGroups.length} transaksi (${targetRows.length} baris SKU) telah diperbarui menjadi ${status}.`
+        );
+    } catch (err) {
+        console.error("Bulk verification sync error:", err);
+        closeModal("bulk-spv-modal");
+        showInAppToast(
+            "Tersimpan Lokal (Cek Koneksi Server)",
+            `Data lokal sudah di-update, namun sinkronisasi ke Google Apps Script mengalami gangguan: ${err.message || err}`
+        );
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+        if (cancelBtn) cancelBtn.disabled = false;
+    }
+}
