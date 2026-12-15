@@ -1816,7 +1816,82 @@ function openSpvModal(sheetName, rowIndexOrCsv, isUpdateMode = false) {
     document.getElementById("spv-status-select").value = currentStatus === "REJECTED" ? "REJECTED" : "APPROVED";
     document.getElementById("spv-note-input").value = primary.Catatan_SPV || "";
     clearSignatureCanvas();
+    const initialSig = (isUpdate && existingSig && existingSig.startsWith("data:image"))
+        ? existingSig
+        : getSavedSpvSignature();
+    if (initialSig) {
+        drawSignatureToCanvas(document.getElementById("signature-canvas"), initialSig);
+    }
     openModal("spv-modal");
+}
+
+
+function getSpvSavedSignatureKey() {
+    const uid = currentUser ? normalizeIdToken(currentUser.User_ID || currentUser.AuthID || currentUser.Nama_Lengkap) : "";
+    return uid ? `mds312_spv_saved_paraf_${uid}` : "";
+}
+
+function getSavedSpvSignature() {
+    const key = getSpvSavedSignatureKey();
+    if (key) {
+        try {
+            const localSig = localStorage.getItem(key);
+            if (localSig && localSig.startsWith("data:image")) return localSig;
+        } catch (_) {}
+    }
+    // Fallback: cari paraf terakhir dari riwayat verifikasi SPV ini di data sheets (lintas perangkat)
+    if (currentUser && db && db.sheets) {
+        const myId = normalizeIdToken(currentUser.User_ID).toLowerCase();
+        const myName = String(currentUser.Nama_Lengkap || "").trim().toLowerCase();
+        let latestSig = "";
+        let latestTime = "";
+        Object.keys(db.sheets).forEach(sName => {
+            const rows = db.sheets[sName];
+            if (!Array.isArray(rows)) return;
+            rows.forEach(r => {
+                const sig = String(r.Paraf_TTD_Digital_SPV || "").trim();
+                if (!sig.startsWith("data:image")) return;
+                const rId = normalizeIdToken(r.SPV_Verifikator_ID).toLowerCase();
+                const rName = String(r.SPV_Verifikator_Nama || "").trim().toLowerCase();
+                const isMatch = (myId && rId === myId) || (myName && rName === myName);
+                if (isMatch) {
+                    const t = String(r.Waktu_Verifikasi_SPV || "");
+                    if (!latestSig || t >= latestTime) {
+                        latestSig = sig;
+                        latestTime = t;
+                    }
+                }
+            });
+        });
+        if (latestSig) {
+            if (key) {
+                try { localStorage.setItem(key, latestSig); } catch (_) {}
+            }
+            return latestSig;
+        }
+    }
+    return "";
+}
+
+function saveSavedSpvSignature(dataUrl) {
+    if (!dataUrl || !String(dataUrl).startsWith("data:image")) return;
+    const key = getSpvSavedSignatureKey();
+    if (key) {
+        try { localStorage.setItem(key, dataUrl); } catch (_) {}
+    }
+}
+
+function drawSignatureToCanvas(canvas, dataUrl) {
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!dataUrl || !String(dataUrl).startsWith("data:image")) return;
+    const img = new Image();
+    img.onload = function () {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.src = dataUrl;
 }
 
 function clearSignatureCanvas() {
@@ -1883,6 +1958,9 @@ async function submitVerification() {
     }
 
     const signatureBase64 = blankCanvas ? existingSig : canvas.toDataURL("image/png");
+    if (signatureBase64 && signatureBase64.startsWith("data:image")) {
+        saveSavedSpvSignature(signatureBase64);
+    }
     const nowStr = new Date().toISOString().replace("T", " ").slice(0, 19);
 
     rows.forEach(r => {
@@ -2528,6 +2606,10 @@ function openBulkSpvModal() {
 
     updateBulkSpvSelectedInfo();
     clearBulkSignatureCanvas();
+    const savedBulkSig = getSavedSpvSignature();
+    if (savedBulkSig) {
+        drawSignatureToCanvas(document.getElementById("bulk-signature-canvas"), savedBulkSig);
+    }
     openModal("bulk-spv-modal");
 }
 
@@ -2637,6 +2719,7 @@ async function submitBulkVerification() {
     const status = document.getElementById("bulk-spv-status-select").value;
     const catatanSpv = document.getElementById("bulk-spv-note-input").value.trim();
     const signatureBase64 = canvas.toDataURL("image/png");
+    saveSavedSpvSignature(signatureBase64);
     const nowStr = new Date().toISOString().replace("T", " ").slice(0, 19);
     const sheetName = activeTab;
 
