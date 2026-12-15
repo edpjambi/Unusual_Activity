@@ -274,6 +274,7 @@
         ];
 
         let localDb = { sheets: {}, users: [] };
+        let userLookupMap = new Map();
         let spvChartInstance = null;
         let cashierChartInstance = null;
 
@@ -282,6 +283,61 @@
             let s = String(val).trim();
             if (/^\d+\.0+$/.test(s)) s = s.replace(/\.0+$/, "");
             return s;
+        }
+
+        // Normalisasi kunci NIK: hapus spasi, huruf kapital, hilangkan nol depan & akhiran 'K' jika format angka+K
+        function normalizeNikKey(val) {
+            let s = normId(val).toUpperCase();
+            if (!s) return "";
+            // Contoh: "003780K" -> "3780", "223094K" -> "223094", "064593K" -> "64593"
+            if (/^0*\d+K$/.test(s)) {
+                s = s.replace(/K$/, "");
+            }
+            if (/^\d+$/.test(s)) {
+                s = s.replace(/^0+/, "") || "0";
+            }
+            return s;
+        }
+
+        function buildUserLookupMap() {
+            userLookupMap = new Map();
+            const users = Array.isArray(localDb.users) ? localDb.users : [];
+            users.forEach(u => {
+                const rawId =
+                    u["User_ID (CashNum / AuthID)"] ??
+                    u.User_ID ??
+                    u.UserID ??
+                    u.userId ??
+                    u.NIK ??
+                    u.nik ??
+                    u.id;
+                const rawName =
+                    u.Nama_Lengkap ??
+                    u.NamaLengkap ??
+                    u.nama ??
+                    u.name ??
+                    u.Name;
+
+                const cleanName = rawName ? String(rawName).trim() : "";
+                if (!rawId || !cleanName) return;
+
+                const exactKey = normId(rawId).toUpperCase();
+                const flexKey = normalizeNikKey(rawId);
+
+                if (exactKey) userLookupMap.set(exactKey, cleanName);
+                if (flexKey && !userLookupMap.has(flexKey)) userLookupMap.set(flexKey, cleanName);
+            });
+        }
+
+        function lookupUserName(id) {
+            if (!id || id === "TANPA_ID") return "";
+            const exactKey = normId(id).toUpperCase();
+            if (userLookupMap.has(exactKey)) return userLookupMap.get(exactKey);
+
+            const flexKey = normalizeNikKey(id);
+            if (flexKey && userLookupMap.has(flexKey)) return userLookupMap.get(flexKey);
+
+            return "";
         }
 
         function toNumber(v) {
@@ -300,7 +356,10 @@
                 const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("MDS_312_AUDIT_DB_V1");
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    if (parsed && parsed.sheets) localDb = parsed;
+                    if (parsed && parsed.sheets) {
+                        localDb = parsed;
+                        buildUserLookupMap();
+                    }
                 }
             } catch (_) {}
         }
@@ -323,6 +382,7 @@
                 if (payload && payload.sheets) {
                     localDb.sheets = payload.sheets;
                     if (payload.users) localDb.users = payload.users;
+                    buildUserLookupMap();
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(localDb));
                     renderAnalytics();
                 }
@@ -357,11 +417,14 @@
                 if (!id && !fallbackUnknown) return;
                 if (!id) id = "TANPA_ID";
 
-                let name = "";
-                for (const nk of nameKeys) {
-                    if (r[nk] !== undefined && r[nk] !== null && String(r[nk]).trim() !== "") {
-                        name = String(r[nk]).trim();
-                        break;
+                // Prioritaskan nama dari Master User sesuai NIK, lalu fallback ke kolom nama di sheet transaksi
+                let name = lookupUserName(id);
+                if (!name) {
+                    for (const nk of nameKeys) {
+                        if (r[nk] !== undefined && r[nk] !== null && String(r[nk]).trim() !== "") {
+                            name = String(r[nk]).trim();
+                            break;
+                        }
                     }
                 }
 
@@ -385,6 +448,8 @@
         }
 
         function renderAnalytics() {
+            buildUserLookupMap();
+
             const sheetTarget = document.getElementById("ana-sheet").value;
             const dStart = document.getElementById("ana-date-start").value;
             const dEnd = document.getElementById("ana-date-end").value;
