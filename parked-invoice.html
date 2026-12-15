@@ -15,7 +15,10 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script>
         try {
-            if (localStorage.getItem("MDS_312_SESSION_V1")) {
+            if (
+                localStorage.getItem("MDS_312_SESSION_V2") ||
+                localStorage.getItem("MDS_312_SESSION_V1")
+            ) {
                 document.documentElement.classList.add("has-session");
             }
         } catch (_) {}
@@ -66,6 +69,9 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+                <a href="rekap-aktivitas.html" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">
+                    Grafik &amp; Ranking
+                </a>
                 <button id="btn-notif-pwa" onclick="toggleOrTriggerNotifications()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">
                     Notif: Cek
                 </button>
@@ -473,6 +479,12 @@
 
     <script>
         window.PAGE_SHEET = "Parked Invoice";
+
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker.register("./sw.js").catch(() => {});
+            });
+        }
     </script>
     <script src="audit-core.js"></script>
 </body>
