@@ -1339,12 +1339,26 @@ function buildActionButtonsHtml(grp) {
         `);
     }
     if (canVerify) {
-        btns.push(`
-            <button onclick="openSpvModal('${activeTab.replace(/'/g, "\\'")}', '${rowIndicesCsv}')"
-                class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
-                Verifikasi SPV
-            </button>
-        `);
+        const spvStatus = String(grp.Status_Verifikasi_SPV || "PENDING").toUpperCase();
+        const isDoneSpv = spvStatus === "APPROVED" || spvStatus === "REJECTED";
+        if (isDoneSpv) {
+            btns.push(`
+                <span class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200 select-none">
+                    ✓ Selesai
+                </span>
+                <button onclick="openSpvModal('${activeTab.replace(/'/g, "\\'")}', '${rowIndicesCsv}', true)"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-300 transition">
+                    ✎ Update
+                </button>
+            `);
+        } else {
+            btns.push(`
+                <button onclick="openSpvModal('${activeTab.replace(/'/g, "\\'")}', '${rowIndicesCsv}', false)"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
+                    Verifikasi SPV
+                </button>
+            `);
+        }
     }
     if (!btns.length && !authId) {
         return `<span class="text-[11px] text-slate-400 italic">Tanpa AuthID (Remarks saja)</span>`;
@@ -1758,18 +1772,48 @@ async function submitRemarks() {
     }
 }
 
-function openSpvModal(sheetName, rowIndexOrCsv) {
+function openSpvModal(sheetName, rowIndexOrCsv, isUpdateMode = false) {
     const indices = parseRowIndices(rowIndexOrCsv);
     const rows = (db.sheets[sheetName] || []).filter(r => indices.includes(Number(r._rowIndex)));
     if (!rows.length) return;
     const primary = rows[0];
-    activeSpvCtx = { sheetName, rows };
+    const currentStatus = String(primary.Status_Verifikasi_SPV || "PENDING").toUpperCase();
+    const isUpdate = Boolean(isUpdateMode) || currentStatus === "APPROVED" || currentStatus === "REJECTED";
+    const existingSig = String(primary.Paraf_TTD_Digital_SPV || "").trim();
+
+    activeSpvCtx = { sheetName, rows, isUpdate, existingSig };
+
+    const titleEl = document.getElementById("spv-modal-title");
+    if (titleEl) {
+        titleEl.textContent = isUpdate ? "Update Verifikasi & Paraf SPV" : "Verifikasi & Paraf Digital SPV";
+    }
+    const submitBtn = document.getElementById("btn-submit-spv");
+    if (submitBtn) {
+        submitBtn.textContent = isUpdate ? "Update Verifikasi" : "Simpan Verifikasi";
+    }
+    const sigLabel = document.getElementById("spv-sig-label");
+    if (sigLabel) {
+        sigLabel.textContent = isUpdate && existingSig ? "Paraf TTD Baru (Opsional)" : "Paraf TTD Digital";
+    }
+
+    const sigWrap = document.getElementById("spv-existing-sig-wrap");
+    const sigImg = document.getElementById("spv-existing-sig-img");
+    if (sigWrap && sigImg) {
+        if (isUpdate && existingSig && (existingSig.startsWith("data:image") || existingSig.startsWith("http"))) {
+            sigImg.src = existingSig;
+            sigWrap.classList.remove("hidden");
+        } else {
+            sigImg.src = "";
+            sigWrap.classList.add("hidden");
+        }
+    }
 
     document.getElementById("spv-trx-info").innerHTML = `
         <div><strong>Sheet:</strong> ${sheetName} • <strong>No Trx / Jam:</strong> ${primary.TRXNUM || primary.TrxTime || "-"} (${rows.length} SKU)</div>
         <div><strong>Remarks Kasir:</strong> ${primary.Remarks_Kasir || "-"}</div>
+        ${isUpdate && primary.SPV_Verifikator_Nama ? `<div><strong>Verifikasi Sebelumnya:</strong> ${currentStatus} oleh ${primary.SPV_Verifikator_Nama} (${primary.Waktu_Verifikasi_SPV || "-"})</div>` : ""}
     `;
-    document.getElementById("spv-status-select").value = primary.Status_Verifikasi_SPV === "REJECTED" ? "REJECTED" : "APPROVED";
+    document.getElementById("spv-status-select").value = currentStatus === "REJECTED" ? "REJECTED" : "APPROVED";
     document.getElementById("spv-note-input").value = primary.Catatan_SPV || "";
     clearSignatureCanvas();
     openModal("spv-modal");
@@ -1827,11 +1871,18 @@ function initSignatureEvents() {
 async function submitVerification() {
     if (isReadOnlyAdminUser(currentUser)) return;
     if (!activeSpvCtx) return;
-    const { sheetName, rows } = activeSpvCtx;
+    const { sheetName, rows, isUpdate, existingSig } = activeSpvCtx;
     const status = document.getElementById("spv-status-select").value;
     const catatanSpv = document.getElementById("spv-note-input").value.trim();
     const canvas = document.getElementById("signature-canvas");
-    const signatureBase64 = canvas.toDataURL("image/png");
+    const blankCanvas = isCanvasBlank(canvas);
+
+    if (blankCanvas && !(isUpdate && existingSig)) {
+        alert("Silakan bubuhkan paraf tanda tangan digital SPV terlebih dahulu sebelum menyimpan.");
+        return;
+    }
+
+    const signatureBase64 = blankCanvas ? existingSig : canvas.toDataURL("image/png");
     const nowStr = new Date().toISOString().replace("T", " ").slice(0, 19);
 
     rows.forEach(r => {
