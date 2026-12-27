@@ -2987,7 +2987,7 @@ function initSidebarNavigation() {
     if (closeBtn) closeBtn.addEventListener("click", () => setSidebarOpen(false, isDesktopViewport()));
 
     // Tambahkan tombol toggle (tampil/hide) di header sebelah kiri logo
-    const headerLeft = document.querySelector("header .flex.items-center.gap-3");
+    const headerLeft = document.querySelector("header > div > div.flex.items-center.gap-3") || document.querySelector("header > div > div:first-child");
     if (headerLeft && !document.getElementById("sidebar-toggle-btn")) {
         const toggleBtn = document.createElement("button");
         toggleBtn.type = "button";
@@ -3064,6 +3064,22 @@ function injectMobileRedesignStyles() {
     const style = document.createElement("style");
     style.id = "mds-mobile-redesign-styles";
     style.textContent = `
+        /* Crisp desktop header alignment */
+        @media (min-width: 1024px) {
+            header > div {
+                max-width: 100% !important;
+                padding-left: 1.25rem !important;
+                padding-right: 1.25rem !important;
+                justify-content: space-between !important;
+                align-items: center !important;
+            }
+            header > div > div:first-child {
+                flex-shrink: 0;
+            }
+            header > div > div:last-child {
+                justify-content: flex-end;
+            }
+        }
         /* Crisp numeric alignment */
         #kpi-cards-section .text-2xl,
         #kpi-total, #kpi-pending, #kpi-ready, #kpi-done {
