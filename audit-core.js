@@ -1141,18 +1141,19 @@ function renderTabs() {
         const href = SHEET_PAGE_MAP[sheetName] || "index.html";
         return `
             <a href="${href}"
-                class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-2 transition ${active ? "bg-indigo-600 text-white shadow-sm" : "bg-slate-50 hover:bg-slate-100 text-slate-700"}">
-                <span>${sheetName}</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[11px] ${active ? "bg-indigo-500 text-white" : "bg-slate-200 text-slate-700"}">${count}</span>
+                class="w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition ${active ? "bg-indigo-600 text-white shadow-sm" : "bg-slate-50 hover:bg-slate-100 text-slate-700"}">
+                <span class="truncate">${sheetName}</span>
+                <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] ${active ? "bg-indigo-500 text-white" : "bg-slate-200 text-slate-700"}">${count}</span>
             </a>
         `;
     }).join("");
 
     const activeAnalitik = activeTab === "REKAP_AKTIVITAS";
     html += `
+        <div class="pt-2 mt-2 border-t border-slate-200/80 space-y-1.5">
         <a href="rekap-aktivitas.html"
-            class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-2 transition ${activeAnalitik ? "bg-rose-600 text-white shadow-sm" : "bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"}">
-            <span>Grafik &amp; Ranking SPV/Kasir</span>
+            class="w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition ${activeAnalitik ? "bg-rose-600 text-white shadow-sm" : "bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"}">
+            <span class="truncate">Grafik &amp; Ranking SPV/Kasir</span>
         </a>
     `;
 
@@ -1160,12 +1161,14 @@ function renderTabs() {
         const active = activeTab === "MASTER_USER";
         html += `
             <a href="${SHEET_PAGE_MAP.MASTER_USER}"
-                class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-2 transition ${active ? "bg-indigo-600 text-white shadow-sm" : "bg-slate-50 hover:bg-slate-100 text-slate-700"}">
-                <span>Master User</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[11px] ${active ? "bg-indigo-500 text-white" : "bg-slate-200 text-slate-700"}">${db.users.length}</span>
+                class="w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition ${active ? "bg-indigo-600 text-white shadow-sm" : "bg-slate-50 hover:bg-slate-100 text-slate-700"}">
+                <span class="truncate">Master User</span>
+                <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] ${active ? "bg-indigo-500 text-white" : "bg-slate-200 text-slate-700"}">${db.users.length}</span>
             </a>
         `;
     }
+
+    html += `</div>`;
 
     container.innerHTML = html;
 }
@@ -2784,4 +2787,255 @@ async function submitBulkVerification() {
         if (submitBtn) submitBtn.disabled = false;
         if (cancelBtn) cancelBtn.disabled = false;
     }
+}
+
+
+// ============================================================
+// SIDEBAR NAVIGASI KIRI (TAMPIL / HIDE) - DESKTOP & MOBILE
+// ============================================================
+const SIDEBAR_STORAGE_KEY = "MDS_312_SIDEBAR_OPEN";
+let _sidebarInitialized = false;
+
+function getSavedSidebarDesktopState() {
+    try {
+        const val = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+        if (val === "false") return false;
+        return true;
+    } catch (_) {
+        return true;
+    }
+}
+
+function saveSidebarDesktopState(isOpen) {
+    try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, isOpen ? "true" : "false");
+    } catch (_) {}
+}
+
+function isDesktopViewport() {
+    return window.innerWidth >= 1024;
+}
+
+function setSidebarOpen(isOpen, persist = true) {
+    const sidebar = document.getElementById("app-sidebar");
+    const overlay = document.getElementById("sidebar-overlay");
+    const appView = document.getElementById("app-view");
+    const toggleBtn = document.getElementById("sidebar-toggle-btn");
+    if (!sidebar) return;
+
+    const appVisible = appView && !appView.classList.contains("hidden");
+    if (!appVisible) {
+        sidebar.classList.remove("sidebar-open");
+        if (overlay) overlay.classList.add("hidden");
+        document.body.classList.remove("sidebar-desktop-open");
+        if (toggleBtn) toggleBtn.classList.add("hidden");
+        return;
+    }
+
+    if (toggleBtn) toggleBtn.classList.remove("hidden");
+
+    if (isDesktopViewport()) {
+        if (isOpen) {
+            sidebar.classList.add("sidebar-open");
+            document.body.classList.add("sidebar-desktop-open");
+        } else {
+            sidebar.classList.remove("sidebar-open");
+            document.body.classList.remove("sidebar-desktop-open");
+        }
+        if (overlay) overlay.classList.add("hidden");
+        if (persist) saveSidebarDesktopState(isOpen);
+    } else {
+        document.body.classList.remove("sidebar-desktop-open");
+        if (isOpen) {
+            sidebar.classList.add("sidebar-open");
+            if (overlay) overlay.classList.remove("hidden");
+        } else {
+            sidebar.classList.remove("sidebar-open");
+            if (overlay) overlay.classList.add("hidden");
+        }
+    }
+
+    if (toggleBtn) {
+        toggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        toggleBtn.title = isOpen ? "Sembunyikan menu" : "Tampilkan menu";
+    }
+}
+
+function toggleSidebar() {
+    const sidebar = document.getElementById("app-sidebar");
+    if (!sidebar) return;
+    const currentlyOpen = sidebar.classList.contains("sidebar-open");
+    setSidebarOpen(!currentlyOpen, isDesktopViewport());
+}
+
+function injectSidebarStyles() {
+    if (document.getElementById("sidebar-nav-styles")) return;
+    const style = document.createElement("style");
+    style.id = "sidebar-nav-styles";
+    style.textContent = `
+        #app-sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 260px;
+            max-width: 85vw;
+            background: #ffffff;
+            border-right: 1px solid #e2e8f0;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            transform: translateX(-100%);
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
+        }
+        #app-sidebar.sidebar-open {
+            transform: translateX(0);
+        }
+        @media (min-width: 1024px) {
+            #app-sidebar {
+                top: var(--mds-header-h, 65px);
+                box-shadow: none;
+                z-index: 25;
+            }
+            body.sidebar-desktop-open #app-view {
+                padding-left: calc(260px + 1.25rem) !important;
+                max-width: 100% !important;
+            }
+            #app-view {
+                transition: padding-left 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            }
+        }
+        #sidebar-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.45);
+            z-index: 40;
+            backdrop-filter: blur(2px);
+        }
+        #app-sidebar #sheet-tabs {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: stretch !important;
+            overflow-x: visible !important;
+            overflow-y: auto !important;
+            gap: 0.375rem !important;
+            padding-bottom: 0.5rem !important;
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+function updateSidebarHeaderOffset() {
+    const header = document.querySelector("header");
+    if (header) {
+        const h = header.getBoundingClientRect().height;
+        if (h > 0) {
+            document.documentElement.style.setProperty("--mds-header-h", Math.ceil(h) + "px");
+        }
+    }
+}
+
+function initSidebarNavigation() {
+    if (_sidebarInitialized) return;
+    const sheetTabs = document.getElementById("sheet-tabs");
+    const appView = document.getElementById("app-view");
+    if (!sheetTabs || !appView) return;
+    _sidebarInitialized = true;
+
+    injectSidebarStyles();
+
+    // Buat backdrop overlay untuk mobile
+    const overlay = document.createElement("div");
+    overlay.id = "sidebar-overlay";
+    overlay.className = "hidden";
+    overlay.addEventListener("click", () => setSidebarOpen(false, false));
+    document.body.appendChild(overlay);
+
+    // Pindahkan #sheet-tabs ke dalam sidebar kiri
+    const oldSection = sheetTabs.closest("section");
+    const sidebar = document.createElement("aside");
+    sidebar.id = "app-sidebar";
+    sidebar.setAttribute("aria-label", "Menu Navigasi Audit");
+
+    const sidebarHeader = document.createElement("div");
+    sidebarHeader.className = "px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0";
+    sidebarHeader.innerHTML = `
+        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Menu Audit</span>
+        <button type="button" id="sidebar-close-btn"
+            class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition"
+            title="Sembunyikan menu" aria-label="Sembunyikan menu">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+        </button>
+    `;
+
+    const sidebarBody = document.createElement("div");
+    sidebarBody.className = "flex-1 overflow-y-auto scrollbar-thin p-3";
+    sidebarBody.appendChild(sheetTabs);
+
+    sidebar.appendChild(sidebarHeader);
+    sidebar.appendChild(sidebarBody);
+    document.body.appendChild(sidebar);
+
+    if (oldSection && oldSection.children.length === 0) {
+        oldSection.remove();
+    }
+
+    const closeBtn = document.getElementById("sidebar-close-btn");
+    if (closeBtn) closeBtn.addEventListener("click", () => setSidebarOpen(false, isDesktopViewport()));
+
+    // Tambahkan tombol toggle (tampil/hide) di header sebelah kiri logo
+    const headerLeft = document.querySelector("header .flex.items-center.gap-3");
+    if (headerLeft && !document.getElementById("sidebar-toggle-btn")) {
+        const toggleBtn = document.createElement("button");
+        toggleBtn.type = "button";
+        toggleBtn.id = "sidebar-toggle-btn";
+        toggleBtn.className = "p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition shrink-0 flex items-center justify-center";
+        toggleBtn.title = "Tampilkan / Sembunyikan menu";
+        toggleBtn.setAttribute("aria-label", "Tampilkan atau sembunyikan menu");
+        toggleBtn.innerHTML = `
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+        `;
+        toggleBtn.addEventListener("click", toggleSidebar);
+        headerLeft.insertBefore(toggleBtn, headerLeft.firstChild);
+    }
+
+    const syncState = () => {
+        updateSidebarHeaderOffset();
+        const isVisible = !appView.classList.contains("hidden");
+        if (!isVisible) {
+            setSidebarOpen(false, false);
+        } else if (isDesktopViewport()) {
+            setSidebarOpen(getSavedSidebarDesktopState(), false);
+        } else {
+            setSidebarOpen(false, false);
+        }
+    };
+
+    syncState();
+
+    // Pantau perubahan hidden/show pada #app-view (login -> dashboard)
+    const observer = new MutationObserver(() => syncState());
+    observer.observe(appView, { attributes: true, attributeFilter: ["class"] });
+
+    // Pantau resize layar (desktop <-> mobile)
+    let _wasDesktop = isDesktopViewport();
+    window.addEventListener("resize", () => {
+        updateSidebarHeaderOffset();
+        const nowDesktop = isDesktopViewport();
+        if (nowDesktop !== _wasDesktop) {
+            _wasDesktop = nowDesktop;
+            syncState();
+        }
+    });
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initSidebarNavigation);
+} else {
+    initSidebarNavigation();
 }
