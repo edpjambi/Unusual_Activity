@@ -48,9 +48,7 @@
     <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
         <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-rose-600 text-white font-extrabold flex items-center justify-center shadow-sm">
-                    312
-                </div>
+                <img src="./icon-192.png" alt="Audit Kasir MDS 312" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl shadow-sm shrink-0 object-cover" />
                 <div>
                     <div class="flex flex-wrap items-center gap-2">
                         <h1 class="text-base sm:text-lg font-extrabold text-slate-900">Audit Kasir MDS 312</h1>
@@ -119,12 +117,10 @@
     </div>
 
     <!-- HALAMAN LOGIN -->
-    <main id="login-view" class="flex-1 flex items-center justify-center p-4">
+    <main id="login-view" class="flex-1 flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
             <div class="text-center space-y-1">
-                <div class="w-12 h-12 rounded-2xl bg-rose-600 text-white font-extrabold flex items-center justify-center mx-auto text-lg shadow">
-                    312
-                </div>
+                <img src="./icon-192.png" alt="Audit Kasir MDS 312" class="w-16 h-16 rounded-2xl mx-auto shadow-md object-cover" />
                 <h2 class="text-xl font-extrabold text-slate-900">Masuk Audit Kasir MDS 312</h2>
                 <p class="text-xs text-slate-500">Gunakan User ID / CashNum / AuthID dan PIN Anda</p>
             </div>
@@ -133,12 +129,12 @@
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">User ID / CashNum / AuthID</label>
                     <input id="login-userid" type="text" required placeholder="Contoh: 64593 atau 221521"
-                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" inputmode="numeric" />
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">PIN / Password</label>
                     <input id="login-pin" type="password" required placeholder="Masukkan PIN"
-                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" inputmode="numeric" />
                 </div>
                 <p id="login-error" class="hidden text-xs font-semibold text-rose-600"></p>
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition shadow-sm">
@@ -171,7 +167,7 @@
         </section>
 
         <!-- KARTU RINGKASAN -->
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <section id="kpi-cards-section" class="grid grid-cols-4 gap-1.5 sm:gap-3">
             <div class="bg-white rounded-2xl border border-slate-200 p-4">
                 <div class="text-xs font-semibold text-slate-500">Total Transaksi (Akses Anda)</div>
                 <div id="kpi-total" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
@@ -238,7 +234,7 @@
                 </select>
                 <div class="flex items-center gap-2">
                     <input id="filter-id" type="text" oninput="renderSheetView()" placeholder="Filter CashNum / AuthID..."
-                        class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                        class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" inputmode="numeric" />
                     <button onclick="resetFilters()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold whitespace-nowrap transition">
                         Reset Filter
                     </button>
@@ -272,7 +268,7 @@
     </main>
 
     <!-- MODAL UPLOAD EXCEL -->
-    <div id="upload-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div id="upload-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-xl">
             <div class="flex items-center justify-between">
                 <h3 class="text-base font-extrabold text-slate-900">Upload Excel Harian (.xlsx)</h3>
@@ -301,7 +297,7 @@
     </div>
 
     <!-- MODAL REMARKS KASIR -->
-    <div id="remarks-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div id="remarks-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
             <div class="flex items-center justify-between">
                 <h3 class="text-base font-extrabold text-slate-900">Isi / Edit Remarks Kasir</h3>
@@ -330,7 +326,7 @@
     </div>
 
     <!-- MODAL VERIFIKASI SPV -->
-    <div id="spv-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div id="spv-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <h3 id="spv-modal-title" class="text-base font-extrabold text-slate-900">Verifikasi &amp; Paraf Digital SPV</h3>
             <div id="spv-trx-info" class="p-3 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1"></div>
@@ -370,7 +366,7 @@
     </div>
 
     <!-- MODAL HAPUS DATA RENTANG TANGGAL -->
-    <div id="delete-range-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div id="delete-range-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
             <div class="flex items-center justify-between">
                 <h3 class="text-base font-extrabold text-rose-700">Hapus Data per Rentang Tanggal</h3>
@@ -416,7 +412,7 @@
     </div>
 
     <!-- MODAL USER -->
-    <div id="user-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div id="user-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl">
             <h3 class="text-base font-extrabold text-slate-900">Form Master User</h3>
             <input id="mu-userid" type="text" placeholder="User ID" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
@@ -452,10 +448,10 @@
     </div>
 
     <!-- MODAL UBAH PIN -->
-    <div id="change-pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div id="change-pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-xl">
             <h3 class="text-base font-extrabold text-slate-900">Ubah PIN Anda</h3>
-            <input id="new-pin-input" type="password" placeholder="PIN Baru" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <input id="new-pin-input" type="password" placeholder="PIN Baru" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" inputmode="numeric" />
             <div class="flex justify-end gap-2">
                 <button onclick="closeModal('change-pin-modal')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">Batal</button>
                 <button onclick="submitChangePin()" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white">Simpan PIN</button>
@@ -464,7 +460,7 @@
     </div>
 
     <!-- MODAL PENGATURAN -->
-    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-xl">
             <div class="flex items-center justify-between">
                 <h3 class="text-base font-extrabold text-slate-900">Pengaturan Web App / Apps Script</h3>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "audit-kasir-mds312-v18-sidebar-menu";
+const CACHE_NAME = "audit-mds312-v2026-redesign-1";
 const CORE_ASSETS = [
   "./",
   "./index.html",

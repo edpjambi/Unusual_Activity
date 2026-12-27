@@ -1141,9 +1141,9 @@ function renderTabs() {
         const href = SHEET_PAGE_MAP[sheetName] || "index.html";
         return `
             <a href="${href}"
-                class="w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition ${active ? "bg-indigo-600 text-white shadow-sm" : "bg-slate-50 hover:bg-slate-100 text-slate-700"}">
-                <span class="truncate">${sheetName}</span>
-                <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] ${active ? "bg-indigo-500 text-white" : "bg-slate-200 text-slate-700"}">${count}</span>
+                class="w-full px-3 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between gap-2 transition ${active ? "bg-rose-50 text-rose-700 border border-rose-200" : "bg-white hover:bg-slate-50 text-slate-700 border border-transparent"}">
+                <span class="truncate flex items-center gap-2">${getSidebarItemIcon(sheetName)}<span>${sheetName}</span></span>
+                <span class="shrink-0 min-w-[22px] text-center px-1.5 py-0.5 rounded-full text-[10px] font-bold ${count > 0 ? (active ? "bg-rose-600 text-white" : "bg-rose-100 text-rose-700") : "bg-slate-100 text-slate-400"}">${count}</span>
             </a>
         `;
     }).join("");
@@ -3038,4 +3038,205 @@ if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initSidebarNavigation);
 } else {
     initSidebarNavigation();
+}
+
+
+
+// =========================================================================
+// MOBILE REDESIGN (AUDIT MDS 312 — CLEAN SIDEBAR + 4-KPI + BOTTOM SHEET)
+// =========================================================================
+function getSidebarItemIcon(sheetName) {
+    const cls = "w-4 h-4 shrink-0 opacity-80";
+    const s = String(sheetName || "").toLowerCase();
+    if (s.includes("unmatch")) return `<svg class="${cls}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>`;
+    if (s.includes("void")) return `<svg class="${cls}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>`;
+    if (s.includes("return")) return `<svg class="${cls}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>`;
+    if (s.includes("disc")) return `<svg class="${cls}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M17 17h.01M7 17L17 7M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+    if (s.includes("price")) return `<svg class="${cls}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>`;
+    if (s.includes("item")) return `<svg class="${cls}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>`;
+    if (s.includes("parked")) return `<svg class="${cls}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>`;
+    if (s.includes("print")) return `<svg class="${cls}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>`;
+    return `<svg class="${cls}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>`;
+}
+
+function injectMobileRedesignStyles() {
+    if (document.getElementById("mds-mobile-redesign-styles")) return;
+    const style = document.createElement("style");
+    style.id = "mds-mobile-redesign-styles";
+    style.textContent = `
+        /* Crisp numeric alignment */
+        #kpi-cards-section .text-2xl,
+        #kpi-total, #kpi-pending, #kpi-ready, #kpi-done {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Mobile-first compact layout matching Audit MDS 312 redesign */
+        @media (max-width: 639px) {
+            header > div {
+                padding: 0.5rem 0.75rem !important;
+                gap: 0.5rem !important;
+                flex-wrap: nowrap !important;
+            }
+            header p,
+            #sync-time-badge,
+            #latest-date-badge,
+            header a[href="rekap-aktivitas.html"],
+            #btn-notif-pwa,
+            #btn-install-pwa,
+            #btn-settings,
+            #user-info-box {
+                display: none !important;
+            }
+            #connection-badge {
+                width: 10px !important;
+                height: 10px !important;
+                padding: 0 !important;
+                font-size: 0 !important;
+                border-radius: 9999px !important;
+                background-color: #10b981 !important;
+                display: inline-block !important;
+                flex-shrink: 0 !important;
+            }
+            #btn-refresh {
+                padding: 0.45rem 0.6rem !important;
+                font-size: 0.7rem !important;
+                border-radius: 0.75rem !important;
+                white-space: nowrap !important;
+            }
+            header h1 {
+                font-size: 0.95rem !important;
+                line-height: 1.2 !important;
+                white-space: nowrap !important;
+            }
+            #app-view {
+                padding: 0.75rem !important;
+                padding-bottom: 5.5rem !important;
+            }
+            #app-view > section {
+                margin-bottom: 0 !important;
+            }
+            /* Compact 4-column KPI row on mobile */
+            #kpi-cards-section {
+                display: grid !important;
+                grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+                gap: 0.4rem !important;
+            }
+            #kpi-cards-section > div {
+                padding: 0.6rem 0.35rem !important;
+                border-radius: 0.85rem !important;
+                text-align: center !important;
+                cursor: pointer;
+                transition: transform 0.12s ease, border-color 0.15s ease;
+            }
+            #kpi-cards-section > div:active {
+                transform: scale(0.96);
+            }
+            #kpi-cards-section > div > div:first-child {
+                font-size: 0.62rem !important;
+                line-height: 1.1 !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+            }
+            #kpi-cards-section > div > div:last-child,
+            #kpi-total, #kpi-pending, #kpi-ready, #kpi-done {
+                font-size: 1.15rem !important;
+                line-height: 1.25 !important;
+                margin-top: 0.15rem !important;
+            }
+            /* Sticky bottom Verifikasi All bar on mobile */
+            #spv-bulk-bar:not(.hidden) {
+                position: fixed !important;
+                left: 0.75rem !important;
+                right: 0.75rem !important;
+                bottom: 0.75rem !important;
+                z-index: 35 !important;
+                border-radius: 1rem !important;
+                box-shadow: 0 12px 28px -6px rgba(79, 70, 229, 0.35) !important;
+                margin: 0 !important;
+            }
+            /* Bottom Sheet modal polish on mobile */
+            .mds-modal-sheet {
+                width: 100% !important;
+                max-width: 100% !important;
+                max-height: 92dvh !important;
+                overflow-y: auto !important;
+                position: relative;
+                padding-top: 0.5rem;
+            }
+            .mds-modal-sheet::before {
+                content: "";
+                display: block;
+                width: 38px;
+                height: 4px;
+                border-radius: 9999px;
+                background: #cbd5e1;
+                margin: 0.35rem auto 0.25rem auto;
+            }
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+function enhanceSidebarFooter() {
+    const sidebar = document.getElementById("app-sidebar");
+    if (!sidebar || document.getElementById("mds-sidebar-footer")) return;
+    const footer = document.createElement("div");
+    footer.id = "mds-sidebar-footer";
+    footer.className = "p-3 border-t border-slate-200 bg-slate-50/70 space-y-2 shrink-0";
+    footer.innerHTML = `
+        <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="setSidebarOpen(false,false); if(typeof openChangePinModal==='function') openChangePinModal();"
+                class="px-2.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition flex items-center justify-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                Ubah PIN
+            </button>
+            <button type="button" onclick="setSidebarOpen(false,false); if(typeof logoutUser==='function') logoutUser();"
+                class="px-2.5 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition flex items-center justify-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                Keluar
+            </button>
+        </div>
+    `;
+    sidebar.appendChild(footer);
+}
+
+function wireTappableKpiCards() {
+    const sec = document.getElementById("kpi-cards-section");
+    const statusSel = document.getElementById("filter-status");
+    if (!sec || !statusSel || sec.dataset.wired === "1") return;
+    sec.dataset.wired = "1";
+    const cards = sec.querySelectorAll(":scope > div");
+    const map = ["ALL", "PENDING", "READY_SPV", "DONE"];
+    cards.forEach((card, idx) => {
+        if (!map[idx]) return;
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
+        card.title = "Ketuk untuk filter status";
+        card.addEventListener("click", () => {
+            const targetVal = map[idx];
+            // Check if option exists in select
+            const hasOpt = Array.from(statusSel.options).some(o => o.value === targetVal);
+            if (hasOpt) {
+                statusSel.value = targetVal;
+            } else if (targetVal === "DONE" && Array.from(statusSel.options).some(o => o.value === "DONE_SPV")) {
+                statusSel.value = "DONE_SPV";
+            } else if (targetVal === "PENDING" && Array.from(statusSel.options).some(o => o.value === "PENDING_REMARKS")) {
+                statusSel.value = "PENDING_REMARKS";
+            }
+            statusSel.dispatchEvent(new Event("change"));
+            if (typeof renderSheetView === "function") renderSheetView(true);
+        });
+    });
+}
+
+function initMobileRedesign() {
+    injectMobileRedesignStyles();
+    enhanceSidebarFooter();
+    wireTappableKpiCards();
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(initMobileRedesign, 60));
+} else {
+    setTimeout(initMobileRedesign, 60);
 }
